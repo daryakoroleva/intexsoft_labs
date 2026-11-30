@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: lab7-edms-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-edms}
+      POSTGRES_USER: ${POSTGRES_USER:-edms_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edms_pass}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-edms_user} -d ${POSTGRES_DB:-edms}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: lab7-edms-api
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-edms}
+      POSTGRES_USER: ${POSTGRES_USER:-edms_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edms_pass}
+      PORT: 5000
+    ports:
+      - "${APP_PORT:-5000}:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  db_data:
